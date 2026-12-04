@@ -32,6 +32,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Icon
@@ -59,6 +60,10 @@ internal fun TvChannelPanel(
     onSelectPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val configuration = LocalConfiguration.current
+    val isPhoneWidth = configuration.screenWidthDp < 600
+    val groupColumnWidth = if (isPhoneWidth) 176.dp else TvSizes.GroupColumn
+    val panelPadding = if (isPhoneWidth) TvSpacing.Small else TvSpacing.XLarge
     val favoritesTitle = stringResource(R.string.tv_simple_group_favorites)
     val allTitle = stringResource(R.string.tv_simple_group_all)
     val uncategorizedTitle = stringResource(R.string.tv_simple_group_uncategorized)
@@ -123,17 +128,17 @@ internal fun TvChannelPanel(
         horizontalArrangement = Arrangement.spacedBy(TvSpacing.Medium),
         modifier = modifier
             .fillMaxHeight()
-            .fillMaxWidth(0.72f)
+            .fillMaxWidth(if (isPhoneWidth) 0.96f else 0.72f)
             .clip(TvShapes.PanelStart)
             .background(TvBrushes.Glass)
-            .padding(TvSpacing.XLarge)
+            .padding(panelPadding)
     ) {
         LazyColumn(
             state = groupListState,
             verticalArrangement = Arrangement.spacedBy(TvSpacing.Small),
             contentPadding = PaddingValues(vertical = TvSpacing.Small, horizontal = TvSpacing.Comfortable),
             modifier = Modifier
-                .width(TvSizes.GroupColumn)
+                .width(groupColumnWidth)
                 .fillMaxHeight()
                 .tvSteadyRepeat()
         ) {
@@ -145,7 +150,16 @@ internal fun TvChannelPanel(
                     selected = group.key == selectedGroup?.key,
                     focusRequester = groupRequesters[group.key],
                     onFocus = { selectedGroupKey = group.key },
-                    onClick = { focusChannels() },
+                    onClick = {
+                        // Касание не обязано переводить Compose-фокус на строку,
+                        // поэтому выбранную категорию меняем явно.
+                        selectedGroupKey = group.key
+                        scope.launch {
+                            channelListState.scrollToItem(0)
+                            yield()
+                            runCatching { channelRequester.requestFocus() }
+                        }
+                    },
                     onKeyDown = { key ->
                         if (key == Key.DirectionRight) {
                             focusChannels()
