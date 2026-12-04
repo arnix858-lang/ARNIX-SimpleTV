@@ -1,6 +1,8 @@
 package ru.iptvsimple.tv
 
 import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
@@ -34,6 +36,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // На телефонах запускаем приложение в альбомной ориентации; Android TV не меняем.
+        val isAndroidTv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        val hasTouchscreen = packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+        if (!isAndroidTv && hasTouchscreen) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
         // Видео занимает весь экран, системные полосы прозрачные.
         val transparentBars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = transparentBars, navigationBarStyle = transparentBars)
