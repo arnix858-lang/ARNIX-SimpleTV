@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -64,7 +63,6 @@ fun SimpleTvApp(model: TvViewModel = hiltViewModel()) {
         Modifier
             .background(TvColors.Backdrop)
             .fillMaxSize()
-            .safeDrawingPadding()
     ) {
         if (page.value == TvPage.Splash) {
             SplashLayer()
