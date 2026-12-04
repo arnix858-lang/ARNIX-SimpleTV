@@ -96,6 +96,8 @@ fun TvPlayerScreen(
     networkOffline: Boolean,
     invertZapping: Boolean,
     showStreamInfo: Boolean,
+    epgNow: String?,
+    epgNext: String?,
     channelAspects: Map<Long, ChannelAspect>,
     onZap: (Int) -> Unit,
     onPlayNumber: (Int) -> Unit,
@@ -351,6 +353,8 @@ fun TvPlayerScreen(
                     status = status,
                     // Сведения относятся к идущему потоку, а не к каналу, на который листают.
                     streamInfo = streamInfo.takeIf { zapTarget == null },
+                    epgNow = epgNow.takeIf { zapTarget == null },
+                    epgNext = epgNext.takeIf { zapTarget == null },
                 )
             }
         }
@@ -452,6 +456,8 @@ private fun ChannelBanner(
     favorite: Boolean,
     status: String?,
     streamInfo: String?,
+    epgNow: String?,
+    epgNext: String?,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(TvSpacing.Medium),
@@ -526,6 +532,12 @@ private fun ChannelBanner(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+        if (!epgNow.isNullOrBlank() || !epgNext.isNullOrBlank()) {
+            Column(verticalArrangement = Arrangement.spacedBy(TvSpacing.XSmall)) {
+                if (!epgNow.isNullOrBlank()) Text(text = "СЕЙЧАС  ·  $epgNow", color = TvColors.Ink, fontSize = TvType.Title, fontFamily = TvFonts.Ui, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!epgNext.isNullOrBlank()) Text(text = "ДАЛЕЕ  ·  $epgNext", color = TvColors.InkSoft, fontSize = TvType.Body, fontFamily = TvFonts.Ui, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Row(
