@@ -147,13 +147,15 @@ class TvViewModel @Inject constructor(
             copy(playlists = playlists.sortedByTitle(playlistLocale), playlistsLoaded = true)
         }
         followPlaylistUpdates()
-        currentChannel.collectLatest { channel ->
+        viewModelScope.launch {
+            currentChannel.collectLatest { channel ->
             screen.update { it.copy(epgNow = null, epgNext = null) }
             if (channel == null || channel.tvgId.isNullOrBlank()) return@collectLatest
             val source = playlistRepository.playlists().firstOrNull { it.url == channel.playlistUrl }?.epgUrl
             if (source.isNullOrBlank()) return@collectLatest
             val guide = runCatching { withContext(Dispatchers.IO) { epgRepository.nowNext(source, channel.tvgId) } }.getOrNull() ?: return@collectLatest
-            if (currentChannel.value?.id == channel.id) screen.update { it.copy(epgNow = guide.now, epgNext = guide.next) }
+                if (currentChannel.value?.id == channel.id) screen.update { it.copy(epgNow = guide.now, epgNext = guide.next) }
+            }
         }
         channelRepository.observeFavorites().feedInto { copy(favorites = it) }
         channelRepository.observeLastWatched().feedInto { copy(recent = it) }
