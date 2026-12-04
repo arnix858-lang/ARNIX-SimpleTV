@@ -14,6 +14,7 @@ data class PlaylistEntity(
     @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "added_at") val addedAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "epg_url") val epgUrl: String? = null,
 )
 
 /**
@@ -48,6 +49,7 @@ data class ChannelEntity(
     @ColumnInfo(name = "group_name") val groupName: String,
     @ColumnInfo(name = "logo") val logo: String?,
     @ColumnInfo(name = "stream_url") val streamUrl: String,
+    @ColumnInfo(name = "tvg_id") val tvgId: String? = null,
     @ColumnInfo(name = "match_key") val matchKey: String,
     @ColumnInfo(name = "favorite") val favorite: Boolean = false,
     @ColumnInfo(name = "last_watched_at") val lastWatchedAt: Long = 0,
