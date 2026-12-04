@@ -43,11 +43,15 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -206,6 +210,48 @@ fun TvPlayerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // Сенсорное управление: короткое касание показывает информацию,
+                // двойное касание ставит эфир на паузу, удержание открывает меню канала.
+                .pointerInput(displayed?.id) {
+                    detectTapGestures(
+                        onTap = { infoToken++ },
+                        onDoubleTap = { onPlayPause() },
+                        onLongPress = { if (displayed != null) menuVisible = true },
+                    )
+                }
+                // Свайпы сохраняют привычную логику пульта: вверх/вниз — каналы,
+                // влево — список каналов, вправо — меню текущего канала.
+                .pointerInput(displayed?.id, invertZapping) {
+                    var dragX = 0f
+                    var dragY = 0f
+                    detectDragGestures(
+                        onDragEnd = {
+                            val threshold = 56.dp.toPx()
+                            when {
+                                kotlin.math.abs(dragY) > kotlin.math.abs(dragX) &&
+                                    kotlin.math.abs(dragY) > threshold ->
+                                    onZap(if (dragY < 0f) {
+                                        if (invertZapping) -1 else 1
+                                    } else {
+                                        if (invertZapping) 1 else -1
+                                    })
+                                kotlin.math.abs(dragX) > threshold && dragX < 0f -> {
+                                    onOpenPanel()
+                                    panelVisible = true
+                                }
+                                kotlin.math.abs(dragX) > threshold && dragX > 0f && displayed != null ->
+                                    menuVisible = true
+                            }
+                            dragX = 0f
+                            dragY = 0f
+                        },
+                        onDrag = { change, amount ->
+                            dragX += amount.x
+                            dragY += amount.y
+                            change.consume()
+                        },
+                    )
+                }
                 .focusRequester(keyFocusRequester)
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
