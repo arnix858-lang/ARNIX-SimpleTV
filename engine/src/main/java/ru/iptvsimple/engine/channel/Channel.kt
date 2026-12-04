@@ -17,6 +17,7 @@ data class Channel(
     val group: String,
     val logo: String?,
     val streamUrl: String,
+    val tvgId: String?,
     val favorite: Boolean,
     val lastWatchedAt: Long,
 )
@@ -29,6 +30,7 @@ internal fun ChannelEntity.toChannel(): Channel = Channel(
     group = groupName,
     logo = logo,
     streamUrl = streamUrl,
+    tvgId = tvgId,
     favorite = favorite,
     lastWatchedAt = lastWatchedAt,
 )
