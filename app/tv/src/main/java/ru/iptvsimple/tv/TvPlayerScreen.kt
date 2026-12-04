@@ -47,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -108,6 +109,8 @@ fun TvPlayerScreen(
     onBack: () -> Unit,
 ) {
     val view = LocalView.current
+    val configuration = LocalConfiguration.current
+    val isPhoneWidth = configuration.screenWidthDp < 600
     val keyFocusRequester = remember { FocusRequester() }
     val displayed = zapTarget ?: channel
     val displayedNumber = displayed?.let(numbering::numberOf)
@@ -226,7 +229,9 @@ fun TvPlayerScreen(
                     var dragY = 0f
                     detectDragGestures(
                         onDragEnd = {
-                            val threshold = 56.dp.toPx()
+                            // На телефоне короткий свайп должен срабатывать легче,
+                            // но на ТВ сохраняем привычный порог, чтобы не было случайных переключений.
+                            val threshold = (if (isPhoneWidth) 40.dp else 56.dp).toPx()
                             when {
                                 kotlin.math.abs(dragY) > kotlin.math.abs(dragX) &&
                                     kotlin.math.abs(dragY) > threshold ->
