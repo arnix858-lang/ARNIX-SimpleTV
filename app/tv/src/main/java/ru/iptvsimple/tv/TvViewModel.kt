@@ -23,9 +23,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withTimeoutOrNull
 import ru.iptvsimple.engine.channel.Channel
 import ru.iptvsimple.engine.channel.ChannelRepository
+import ru.iptvsimple.engine.epg.EpgRepository
 import ru.iptvsimple.engine.db.PlaylistWithCount
 import ru.iptvsimple.engine.net.NetworkMonitor
 import ru.iptvsimple.engine.player.TvPlayerEngine
@@ -71,6 +74,8 @@ data class TvScreenState(
     val recovering: Boolean = false,
     /** У приставки нет сети: канал включится сам, как только она появится. */
     val networkOffline: Boolean = false,
+    val epgNow: String? = null,
+    val epgNext: String? = null,
     /** Язык системы: по его правилам плейлисты идут по алфавиту. */
     val playlistLocale: Locale = Locale.getDefault(),
 ) {
@@ -96,6 +101,7 @@ class TvViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
     private val channelRepository: ChannelRepository,
     private val network: NetworkMonitor,
+    private val epgRepository: EpgRepository,
 ) : ViewModel() {
     /** Единственный изменяемый источник состояния экранов. */
     private val screen = MutableStateFlow(TvScreenState())
@@ -141,6 +147,14 @@ class TvViewModel @Inject constructor(
             copy(playlists = playlists.sortedByTitle(playlistLocale), playlistsLoaded = true)
         }
         followPlaylistUpdates()
+        currentChannel.collectLatest { channel ->
+            screen.update { it.copy(epgNow = null, epgNext = null) }
+            if (channel == null || channel.tvgId.isNullOrBlank()) return@collectLatest
+            val source = playlistRepository.playlists().firstOrNull { it.url == channel.playlistUrl }?.epgUrl
+            if (source.isNullOrBlank()) return@collectLatest
+            val guide = runCatching { withContext(Dispatchers.IO) { epgRepository.nowNext(source, channel.tvgId) } }.getOrNull() ?: return@collectLatest
+            if (currentChannel.value?.id == channel.id) screen.update { it.copy(epgNow = guide.now, epgNext = guide.next) }
+        }
         channelRepository.observeFavorites().feedInto { copy(favorites = it) }
         channelRepository.observeLastWatched().feedInto { copy(recent = it) }
         settings.values.feedInto { values ->
