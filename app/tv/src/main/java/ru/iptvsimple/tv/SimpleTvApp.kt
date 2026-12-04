@@ -157,6 +157,8 @@ private fun WatchingLayer(
             networkOffline = screen.networkOffline,
             invertZapping = screen.invertZapping,
             showStreamInfo = screen.showStreamInfo,
+            epgNow = screen.epgNow,
+            epgNext = screen.epgNext,
             channelAspects = screen.channelAspects,
             onZap = model::zap,
             onPlayNumber = model::playNumber,
