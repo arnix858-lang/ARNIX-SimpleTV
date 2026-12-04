@@ -17,7 +17,7 @@ object M3uReader {
     private const val GROUP_TAG = "#EXTGRP:"
     private const val BYTE_ORDER_MARK = '﻿'
 
-    fun read(input: InputStream): Sequence<M3uEntry> = sequence {
+    fun read(input: InputStream, onEpgUrl: (String?) -> Unit = {}): Sequence<M3uEntry> = sequence {
         // BufferedReader.readLine сам понимает переводы строк LF, CR и CRLF.
         val lines = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
         var info: InfoLine? = null
@@ -32,6 +32,8 @@ object M3uReader {
             line = line.trim()
             when {
                 line.isEmpty() -> Unit
+                line.startsWith("#EXTM3U", ignoreCase = true) -> onEpgUrl(parseHeaderEpgUrl(line))
+
                 line.startsWith(INFO_TAG, ignoreCase = true) ->
                     info = parseInfo(line.substring(INFO_TAG.length))
 
@@ -46,6 +48,22 @@ object M3uReader {
                 }
             }
         }
+    }
+
+
+    private fun parseHeaderEpgUrl(line: String): String? {
+        val attrs = line.removePrefix("#EXTM3U").trim()
+        for (name in listOf("url-tvg", "x-tvg-url")) {
+            val marker = "$name="
+            val start = attrs.indexOf(marker, ignoreCase = true)
+            if (start < 0) continue
+            val raw = attrs.substring(start + marker.length).trim()
+            return if (raw.startsWith("\"") || raw.startsWith("'")) {
+                val quote = raw.first()
+                raw.drop(1).substringBefore(quote).takeIf { it.isNotBlank() }
+            } else raw.substringBefore(' ').takeIf { it.isNotBlank() }
+        }
+        return null
     }
 
     private fun buildEntry(info: InfoLine?, groupFromTag: String?, link: String): M3uEntry {
