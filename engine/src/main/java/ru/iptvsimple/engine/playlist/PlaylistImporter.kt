@@ -50,21 +50,23 @@ class PlaylistImporter @Inject constructor(
             val link = parseLink(key) ?: return@withContext ImportResult.Failure(
                 key, ImportResult.Reason.INVALID_URL,
             )
-            val entries = try {
+            val downloaded = try {
                 download(link, onProgress)
             } catch (error: ServerRefused) {
                 return@withContext ImportResult.Failure(key, ImportResult.Reason.HTTP, error.code)
             } catch (_: IOException) {
                 return@withContext ImportResult.Failure(key, ImportResult.Reason.NETWORK)
             }
-            if (entries.isEmpty()) {
+            if (downloaded.entries.isEmpty()) {
                 return@withContext ImportResult.Failure(key, ImportResult.Reason.EMPTY)
             }
-            writeLock.withLock { store(key, link, entries) }
-            ImportResult.Success(key, entries.size)
+            writeLock.withLock { store(key, link, downloaded.entries, downloaded.epgUrl) }
+            ImportResult.Success(key, downloaded.entries.size)
         }
 
-    private suspend fun download(link: HttpUrl, onProgress: (Int) -> Unit): List<M3uEntry> {
+    private data class DownloadedPlaylist(val entries: List<M3uEntry>, val epgUrl: String?)
+
+    private suspend fun download(link: HttpUrl, onProgress: (Int) -> Unit): DownloadedPlaylist {
         val request = Request.Builder()
             .url(link)
             .header("User-Agent", userAgent)
@@ -77,8 +79,9 @@ class PlaylistImporter @Inject constructor(
                 if (!response.isSuccessful) throw ServerRefused(response.code)
                 val body = response.body ?: throw IOException("пустой ответ сервера")
                 val entries = ArrayList<M3uEntry>()
+                var epgUrl: String? = null
                 body.byteStream().use { stream ->
-                    for (entry in M3uReader.read(stream)) {
+                    for (entry in M3uReader.read(stream) { epgUrl = it }) {
                         entries += entry
                         if (entries.size % PROGRESS_STEP == 0) {
                             currentCoroutineContext().ensureActive()
@@ -87,14 +90,14 @@ class PlaylistImporter @Inject constructor(
                     }
                 }
                 onProgress(entries.size)
-                return entries
+                return DownloadedPlaylist(entries, epgUrl)
             }
         } finally {
             cancelHook?.dispose()
         }
     }
 
-    private suspend fun store(key: String, link: HttpUrl, entries: List<M3uEntry>) {
+    private suspend fun store(key: String, link: HttpUrl, entries: List<M3uEntry>, epgUrl: String?) {
         val now = System.currentTimeMillis()
         database.withTransaction {
             val playlists = database.playlists()
@@ -107,6 +110,7 @@ class PlaylistImporter @Inject constructor(
                     title = known?.title ?: link.host,
                     addedAt = known?.addedAt ?: now,
                     updatedAt = now,
+                    epgUrl = epgUrl ?: known?.epgUrl,
                 )
             )
             val fresh = ChannelMatching.carryOver(
@@ -142,6 +146,7 @@ class PlaylistImporter @Inject constructor(
             groupName = group,
             logo = logo,
             streamUrl = streamUrl,
+            tvgId = tvgId,
             matchKey = ChannelMatching.matchKey(tvgId, streamUrl, group, title),
         )
     }
