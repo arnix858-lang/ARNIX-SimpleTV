@@ -66,9 +66,12 @@ private class TvMotion(context: Context) : MotionDurationScale {
 private fun DesignCanvas(content: @Composable () -> Unit) {
     val system = LocalDensity.current
     val configuration = LocalConfiguration.current
+    // На телефонах не масштабируем TV-макет 1920×1080 до крошечных размеров.
+    // Используем системную плотность; адаптация экранов под компактную ширину — следующий слой.
+    val isPhoneWidth = configuration.screenWidthDp < 600
     val widthPx = configuration.screenWidthDp * system.density
     val heightPx = configuration.screenHeightDp * system.density
-    val density = if (widthPx > 0f && heightPx > 0f) {
+    val density = if (!isPhoneWidth && widthPx > 0f && heightPx > 0f) {
         val scale = min(widthPx / TvSizes.DesignWidth.value, heightPx / TvSizes.DesignHeight.value)
         Density(scale, system.fontScale)
     } else {
