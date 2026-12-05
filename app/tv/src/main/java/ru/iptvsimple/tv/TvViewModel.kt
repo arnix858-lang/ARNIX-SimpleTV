@@ -157,14 +157,15 @@ class TvViewModel @Inject constructor(
                 // сохранены ни url-tvg, ни tvg-id. Затем перечитываем канал из Room.
                 var playlist = playlistRepository.playlists()
                     .firstOrNull { it.url == channel.playlistUrl }
-                if (playlist?.epgUrl.isNullOrBlank() || channel.tvgId.isNullOrBlank()) {
+                var freshChannel = channelRepository.get(channel.id) ?: channel
+                if (playlist?.epgUrl.isNullOrBlank() || freshChannel.tvgId.isNullOrBlank()) {
                     runCatching { playlistRepository.refresh(channel.playlistUrl) }
                     playlist = playlistRepository.playlists()
                         .firstOrNull { it.url == channel.playlistUrl }
+                    freshChannel = channelRepository.get(channel.id) ?: freshChannel
                 }
                 val source = playlist?.epgUrl?.takeIf { it.isNotBlank() }
                     ?: return@collectLatest
-                val freshChannel = channelRepository.get(channel.id) ?: channel
                 val tvgId = freshChannel.tvgId?.takeIf { it.isNotBlank() }
                     ?: return@collectLatest
 
