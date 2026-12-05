@@ -149,24 +149,28 @@ class TvViewModel @Inject constructor(
         }
         followPlaylistUpdates()
         viewModelScope.launch {
-            currentChannel.collect { channel ->
+            currentChannel.collectLatest { channel ->
                 screen.update { it.copy(epgNow = null, epgNext = null) }
-                if (channel == null || channel.tvgId.isNullOrBlank()) return@collect
+                if (channel == null) return@collectLatest
 
-                // Старые плейлисты могли быть добавлены до поддержки url-tvg.
-                // Один раз перечитываем такой плейлист, чтобы сохранить EPG URL из #EXTM3U.
-                var source = playlistRepository.playlists()
-                    .firstOrNull { it.url == channel.playlistUrl }?.epgUrl
-                if (source.isNullOrBlank()) {
+                // Для старых баз сначала перечитываем M3U: там могли ещё не быть
+                // сохранены ни url-tvg, ни tvg-id. Затем перечитываем канал из Room.
+                var playlist = playlistRepository.playlists()
+                    .firstOrNull { it.url == channel.playlistUrl }
+                if (playlist?.epgUrl.isNullOrBlank() || channel.tvgId.isNullOrBlank()) {
                     runCatching { playlistRepository.refresh(channel.playlistUrl) }
-                    source = playlistRepository.playlists()
-                        .firstOrNull { it.url == channel.playlistUrl }?.epgUrl
+                    playlist = playlistRepository.playlists()
+                        .firstOrNull { it.url == channel.playlistUrl }
                 }
-                if (source.isNullOrBlank()) return@collect
+                val source = playlist?.epgUrl?.takeIf { it.isNotBlank() }
+                    ?: return@collectLatest
+                val freshChannel = channelRepository.get(channel.id) ?: channel
+                val tvgId = freshChannel.tvgId?.takeIf { it.isNotBlank() }
+                    ?: return@collectLatest
 
                 val guide = runCatching {
-                    withContext(Dispatchers.IO) { epgRepository.nowNext(source, channel.tvgId) }
-                }.getOrNull() ?: return@collect
+                    withContext(Dispatchers.IO) { epgRepository.nowNext(source, tvgId) }
+                }.getOrNull() ?: return@collectLatest
                 if (currentChannel.value?.id == channel.id) {
                     screen.update { it.copy(epgNow = guide.now, epgNext = guide.next) }
                 }
