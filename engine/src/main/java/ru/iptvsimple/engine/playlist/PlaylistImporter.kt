@@ -90,7 +90,7 @@ class PlaylistImporter @Inject constructor(
                     }
                 }
                 onProgress(entries.size)
-                return DownloadedPlaylist(entries, epgUrl)
+                return DownloadedPlaylist(entries, epgUrl ?: DEFAULT_EPG_URL)
             }
         } finally {
             cancelHook?.dispose()
@@ -134,6 +134,7 @@ class PlaylistImporter @Inject constructor(
     companion object {
         private const val PROGRESS_STEP = 100
         private const val BATCH = 500
+        const val DEFAULT_EPG_URL = "https://epgx.net/epg.xml.gz"
 
         /** Принимаем только http и https. */
         fun parseLink(url: String): HttpUrl? =
