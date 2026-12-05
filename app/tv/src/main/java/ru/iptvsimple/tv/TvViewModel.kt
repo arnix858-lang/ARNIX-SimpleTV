@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -148,13 +148,27 @@ class TvViewModel @Inject constructor(
         }
         followPlaylistUpdates()
         viewModelScope.launch {
-            currentChannel.collectLatest { channel ->
-            screen.update { it.copy(epgNow = null, epgNext = null) }
-            if (channel == null || channel.tvgId.isNullOrBlank()) return@collectLatest
-            val source = playlistRepository.playlists().firstOrNull { it.url == channel.playlistUrl }?.epgUrl
-            if (source.isNullOrBlank()) return@collectLatest
-            val guide = runCatching { withContext(Dispatchers.IO) { epgRepository.nowNext(source, channel.tvgId) } }.getOrNull() ?: return@collectLatest
-                if (currentChannel.value?.id == channel.id) screen.update { it.copy(epgNow = guide.now, epgNext = guide.next) }
+            currentChannel.collect { channel ->
+                screen.update { it.copy(epgNow = null, epgNext = null) }
+                if (channel == null || channel.tvgId.isNullOrBlank()) return@collect
+
+                // Старые плейлисты могли быть добавлены до поддержки url-tvg.
+                // Один раз перечитываем такой плейлист, чтобы сохранить EPG URL из #EXTM3U.
+                var source = playlistRepository.playlists()
+                    .firstOrNull { it.url == channel.playlistUrl }?.epgUrl
+                if (source.isNullOrBlank()) {
+                    runCatching { playlistRepository.refresh(channel.playlistUrl) }
+                    source = playlistRepository.playlists()
+                        .firstOrNull { it.url == channel.playlistUrl }?.epgUrl
+                }
+                if (source.isNullOrBlank()) return@collect
+
+                val guide = runCatching {
+                    withContext(Dispatchers.IO) { epgRepository.nowNext(source, channel.tvgId) }
+                }.getOrNull() ?: return@collect
+                if (currentChannel.value?.id == channel.id) {
+                    screen.update { it.copy(epgNow = guide.now, epgNext = guide.next) }
+                }
             }
         }
         channelRepository.observeFavorites().feedInto { copy(favorites = it) }
